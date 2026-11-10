@@ -164,3 +164,67 @@ subnet 192.168.0.0 netmask 255.255.255.0 {
 On voit bien qu'il y a une erreur dans la configuration du `range`. Une seule adresse pourra être attribuée par le serveur dhcp.
 
 
+## 4. Proposition de solution
+Le problème peut être resolu en remplaçant la plage d'adresse (ex. `range 192.168.0.10 192.168.0.20`) et en redémarrant le serveur.
+
+Pour vérifier que le bug est bien corrigé, il suffit de refaire un `ping 8.8.8.8` sur les deux postes en même temps :
+
+```
+root@direction:/# ping 8.8.8.8
+PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
+64 bytes from 8.8.8.8: icmp_seq=1 ttl=127 time=24.2 ms
+64 bytes from 8.8.8.8: icmp_seq=2 ttl=127 time=29.8 ms
+64 bytes from 8.8.8.8: icmp_seq=3 ttl=127 time=22.4 ms
+64 bytes from 8.8.8.8: icmp_seq=4 ttl=127 time=18.1 ms
+64 bytes from 8.8.8.8: icmp_seq=5 ttl=127 time=18.2 ms
+64 bytes from 8.8.8.8: icmp_seq=6 ttl=127 time=21.3 ms
+^C
+--- 8.8.8.8 ping statistics ---
+6 packets transmitted, 6 received, 0% packet loss, time 5007ms
+rtt min/avg/max/mdev = 18.087/22.331/29.785/3.977 ms
+```
+
+```
+root@atelier:/# ping 8.8.8.8
+PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
+64 bytes from 8.8.8.8: icmp_seq=1 ttl=127 time=23.7 ms
+64 bytes from 8.8.8.8: icmp_seq=2 ttl=127 time=20.4 ms
+64 bytes from 8.8.8.8: icmp_seq=3 ttl=127 time=21.0 ms
+64 bytes from 8.8.8.8: icmp_seq=4 ttl=127 time=18.5 ms
+64 bytes from 8.8.8.8: icmp_seq=5 ttl=127 time=20.2 ms
+^C
+--- 8.8.8.8 ping statistics ---
+5 packets transmitted, 5 received, 0% packet loss, time 4004ms
+rtt min/avg/max/mdev = 18.463/20.744/23.687/1.698 ms
+```
+
+On peut également vérifier que les deux postes on bien deux adresses ip différentes :
+
+```
+root@direction:/# ip a
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host 
+       valid_lft forever preferred_lft forever
+7: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN group default qlen 1000
+    link/ether 52:82:56:59:5d:f9 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.0.13/24 brd 192.168.0.255 scope global dynamic eth0
+       valid_lft 5sec preferred_lft 5sec
+```
+
+```
+root@atelier:/# ip a
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host 
+       valid_lft forever preferred_lft forever
+11: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN group default qlen 1000
+    link/ether 82:7d:26:1d:03:bc brd ff:ff:ff:ff:ff:ff
+    inet 192.168.0.12/24 brd 192.168.0.255 scope global dynamic eth0
+       valid_lft 7sec preferred_lft 7sec
+
+```
