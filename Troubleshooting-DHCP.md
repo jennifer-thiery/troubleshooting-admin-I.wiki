@@ -140,3 +140,27 @@ DHCPDISCOVER from 82:7d:26:1d:03:bc via eth0: network 192.168.0.0/24: no free le
 **Conclusion** : Il n'y a aucun problème dans la communication transport lors d'une première connexion vers le serveur DHCP. Mais le problème vient du faite que le serveur DHCP est dans l'incapabilité de fournir une deuxième adresse ip pour l'autre client.
 
 
+## 3. Identification et description du problème
+Pour résumé :
+* La connexion internet se fait sur un seul poste à la fois.
+* On investiguant, on voit que un ping 8.8.8.8 sur les deux postes en même temps n'est pas possible sans avoir de pertes chez les deux pings. Cela est due au faite que les deux postes présent dans l'infrastructure on la même adresse ip.
+* Après avoir démarrer un nouveau client DHCP chez les deux postes, on voit que l'attribution d'une adresse ip fonctionne très bien au premier poste, mais une deuxième attribution ne se passe pas comme prevue. Le serveur DHCP n'a plus d'adresse ip disponible pour donner au deuxième poste.
+* Hypothèse : La plage d'adresses ip disponible a mal été configurée dans le serveur DHCP.
+
+En consultant le fichier de configuration `/etc/dhcp/dhcpd.conf`, on trouve ceci :
+
+```
+authoritative;
+default-lease-time 12;
+max-lease-time 12;
+subnet 192.168.0.0 netmask 255.255.255.0 {
+        option routers 192.168.0.254;
+        option subnet-mask 255.255.255.0;
+        range 192.168.0.10 192.168.0.10;    # une seule adresse disponible
+        option domain-name "woodytoys.lab";
+        option domain-name-servers 192.168.0.2;
+}
+```
+On voit bien qu'il y a une erreur dans la configuration du `range`. Une seule adresse pourra être attribuée par le serveur dhcp.
+
+
