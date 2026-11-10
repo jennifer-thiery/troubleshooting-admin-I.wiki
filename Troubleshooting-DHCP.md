@@ -1,4 +1,4 @@
-# Troubleshooting DHCP# Troubleshooting DHCP
+# Troubleshooting DHCP
 * Auteur : Jennifer Thiery
 * Date : 10 novembre 2026
 ## 1. Bug Report
@@ -85,4 +85,58 @@ root@atelier:/# ip a
 ```
 
 **Conclusion** : Les postes disposent d'une bonne connexion à internet. Mais puisque les 2 postes on une-même adresse ip, la connexion s'alterne entre les 2 postes quand une connexion vers internet ce fait en même temps.
+
+### Couche Transport
+Avec Wireshark nous allons vérifier si une connexion DHCP (DORA) se fait bien entre un poste (direction) et le serveur DHCP. Après avoir démarrer un client dhcp sur un des postes, on voit sur notre capture qu'un échange DORA complet a bien eu lieu. La communication transport fonctionne donc correctement.
+
+![Wireshark Connexion DHCP](images/wireshark-troubleshooting-dhcp.png)
+
+Mais quand on veut démarrer un client sur l'autre poste (atelier), seulement un Discover se fait. 
+
+```
+root@atelier:/# dhclient -r
+root@atelier:/# dhclient -v
+Internet Systems Consortium DHCP Client 4.4.1
+Copyright 2004-2018 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+
+Listening on LPF/eth0/82:7d:26:1d:03:bc
+Sending on   LPF/eth0/82:7d:26:1d:03:bc
+Sending on   Socket/fallback
+DHCPDISCOVER on eth0 to 255.255.255.255 port 67 interval 3 (xid=0xb4fb604b)
+DHCPDISCOVER on eth0 to 255.255.255.255 port 67 interval 6 (xid=0xb4fb604b)
+```
+
+En regardant les logs dans le serveur DHCP, on voit que lors de la connexion du deuxième client un `no free leases` s'affiche. Ce qui veut dire que il n'y a plus d'ip disponible pour le deuxième client.
+
+```
+root@dhcp:/etc/dhcp# dhcpd -d
+Internet Systems Consortium DHCP Server 4.4.1
+Copyright 2004-2018 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+Config file: /etc/dhcp/dhcpd.conf
+Database file: /var/lib/dhcp/dhcpd.leases
+PID file: /var/run/dhcpd.pid
+Wrote 1 leases to leases file.
+Listening on LPF/eth0/76:f7:9a:32:a4:15/192.168.0.0/24
+Sending on   LPF/eth0/76:f7:9a:32:a4:15/192.168.0.0/24
+Sending on   Socket/fallback/fallback-net
+Server starting service.
+DHCPRELEASE of 192.168.0.10 from 52:82:56:59:5d:f9 via eth0 (found)
+DHCPDISCOVER from 52:82:56:59:5d:f9 via eth0
+DHCPOFFER on 192.168.0.10 to 52:82:56:59:5d:f9 (direction) via eth0
+DHCPDISCOVER from 52:82:56:59:5d:f9 (direction) via eth0
+DHCPOFFER on 192.168.0.10 to 52:82:56:59:5d:f9 (direction) via eth0
+DHCPREQUEST for 192.168.0.10 (192.168.0.1) from 52:82:56:59:5d:f9 (direction) via eth0
+DHCPACK on 192.168.0.10 to 52:82:56:59:5d:f9 (direction) via eth0
+DHCPREQUEST for 192.168.0.10 from 82:7d:26:1d:03:bc via eth0: lease 192.168.0.10 unavailable.
+DHCPNAK on 192.168.0.10 to 82:7d:26:1d:03:bc via eth0
+DHCPDISCOVER from 82:7d:26:1d:03:bc via eth0: network 192.168.0.0/24: no free leases
+DHCPDISCOVER from 82:7d:26:1d:03:bc via eth0: network 192.168.0.0/24: no free leases
+```
+
+**Conclusion** : Il n'y a aucun problème dans la communication transport lors d'une première connexion vers le serveur DHCP. Mais le problème vient du faite que le serveur DHCP est dans l'incapabilité de fournir une deuxième adresse ip pour l'autre client.
+
 
