@@ -1,6 +1,9 @@
 # Troubleshooting DHCP
 * Auteur : Jennifer Thiery
 * Date : 10 novembre 2026
+* Usage de l'IA : L'IA a seulement été utilisée pour aider à la formulation de certaines phrases et pour la correction de fautes d'orthographe.
+
+
 ## 1. Bug Report
 Retour utilisateurs : Un seul poste peut se connecter à Internet à la fois, de façon instable. Quand un poste perd la connexion, un autre la retrouve.
 
