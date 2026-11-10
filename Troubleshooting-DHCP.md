@@ -4,22 +4,22 @@
 ## 1. Bug Report
 Retour utilisateurs : Un seul poste peut se connecter à Internet à la fois, de façon instable. Quand un poste perd la connexion, un autre la retrouve.
 
-Le bug est reproductible en utilisant le logiciel GNS3. Pour voir le bug, il faut :
+Le bug est reproductible en utilisant le logiciel GNS3. Pour le voir, il faut :
 1. Allumer tous les appareils présents dans l'infrastructure (2 serveurs et 2 postes)
 2. Sur le serveur DHCP, lancer la commande `dhcpd -d`
-3. Sur le résolveur DNS, la commande `named -g`
+3. Sur le résolveur DNS, lancer la commande `named -g`
 
-Ci-dessous, le schéma de l'infrastructure que nous allons analysée. Pour reproduire le bug, il faut `ping 8.8.8.8` sur les deux postes en mêmes temps. On peut bien voir que le ping ce fait, mais sur un poste à la fois.
+Ci-dessous, le schéma de l'infrastructure analysée. Pour reproduire le bug, il faut `ping 8.8.8.8` sur les deux postes en même temps. On voit que le ping fonctionne, mais sur un seul poste à la fois.
 
 ![Infrastructure Troubleshooting DHCP](images/infrastructure-troubleshooting-dhcp.png)
 
 ## 2. Collecte des symptômes
 ### Connectivité réseau
-Pour vérifier la connectivité à internet, on effectue un ping vers un hôte distant sur les 2 postes en même temps.
+Pour vérifier la connectivité à internet, on effectue un ping vers un hôte distant sur les deux postes en même temps.
 
-→ Résultat attendu : Chaque poste reçoit une réponse ICMP Echo Reply, avec icmp_seq qui se suivent et aucune perte.
+→ Résultat attendu : Chaque poste reçoit une réponse ICMP Echo Reply, avec `icmp_seq` qui se suivent et aucune perte.
 
-→ Résultat obtenu : Ces réponses se dispersent entre les 2 postes et donc une grande perte chez les 2 hôtes.
+→ Résultat obtenu : Les réponses sont réparties entre les deux postes et donc une grande perte de paquets sur chaque poste.
 
 ```
 root@direction:/# ping 8.8.8.8
@@ -51,11 +51,11 @@ rtt min/avg/max/mdev = 19.093/20.692/23.292/1.411 ms
 
 <br>
 
-Pour vérifier que les adresses ip on correctement été attribuées, on affiche leur adresse ip avec `ip a`
+Pour vérifier que les adresses ip ont correctement été attribuées, on affiche l'adresse de chaque poste avec `ip a`.
 
-→ Résultat attendu : Les 2 postes ont une adresse ip différente.
+→ Résultat attendu : Les deux postes ont une adresse ip différente.
 
-→ Résultat obtenu : Les 2 postes ont la même adresse ip.
+→ Résultat obtenu : Les deux postes ont la même adresse ip.
 
 ```
 root@direction:/# ip a
@@ -84,14 +84,14 @@ root@atelier:/# ip a
        valid_lft forever preferred_lft forever
 ```
 
-**Conclusion** : Les postes disposent d'une bonne connexion à internet. Mais puisque les 2 postes on une-même adresse ip, la connexion s'alterne entre les 2 postes quand une connexion vers internet ce fait en même temps.
+**Conclusion** : Les postes disposent bien d'une connectivité vers Internet. Mais comme les deux postes ont la même adresse ip, la connexion alterne entre les deux postes lorsqu'ils accèdent à internet en même temps.
 
 ### Couche Transport
-Avec Wireshark nous allons vérifier si une connexion DHCP (DORA) se fait bien entre un poste (direction) et le serveur DHCP. Après avoir démarrer un client dhcp sur un des postes, on voit sur notre capture qu'un échange DORA complet a bien eu lieu. La communication transport fonctionne donc correctement.
+Avec Wireshark, nous allons vérifier si un échange DHCP (DORA) a bien lieu entre un poste (direction) et le serveur DHCP. Après avoir lancé un client DHCP sur ce poste, la capture montre qu'un échange DORA complet a eu lieu. La communication au niveau transport fonctionne donc correctement.
 
 ![Wireshark Connexion DHCP](images/wireshark-troubleshooting-dhcp.png)
 
-Mais quand on veut démarrer un client sur l'autre poste (atelier), seulement un Discover se fait. 
+Mais quand on lance un client DHCP sur l'autre poste (atelier), seul un Discover est envoyé, sans réponse.
 
 ```
 root@atelier:/# dhclient -r
@@ -108,7 +108,7 @@ DHCPDISCOVER on eth0 to 255.255.255.255 port 67 interval 3 (xid=0xb4fb604b)
 DHCPDISCOVER on eth0 to 255.255.255.255 port 67 interval 6 (xid=0xb4fb604b)
 ```
 
-En regardant les logs dans le serveur DHCP, on voit que lors de la connexion du deuxième client un `no free leases` s'affiche. Ce qui veut dire que il n'y a plus d'ip disponible pour le deuxième client.
+En consultant les logs du serveur DHCP, on voit que lors de la connexion du deuxième client, le message `no free leases` s'affiche. Ce qui veut dire qu'il n'y a plus d'adresse ip disponible pour le deuxième client.
 
 ```
 root@dhcp:/etc/dhcp# dhcpd -d
@@ -137,15 +137,15 @@ DHCPDISCOVER from 82:7d:26:1d:03:bc via eth0: network 192.168.0.0/24: no free le
 DHCPDISCOVER from 82:7d:26:1d:03:bc via eth0: network 192.168.0.0/24: no free leases
 ```
 
-**Conclusion** : Il n'y a aucun problème dans la communication transport lors d'une première connexion vers le serveur DHCP. Mais le problème vient du faite que le serveur DHCP est dans l'incapabilité de fournir une deuxième adresse ip pour l'autre client.
+**Conclusion** : Il n'y a aucun problème de communication au niveau transport lors d'une première connexion au serveur DHCP. Mais lors de la deuxième connexion, le serveur DHCP est incapable de fournir une deuxième adresse ip à l'autre client.
 
 
 ## 3. Identification et description du problème
-Pour résumé :
-* La connexion internet se fait sur un seul poste à la fois.
-* On investiguant, on voit que un ping 8.8.8.8 sur les deux postes en même temps n'est pas possible sans avoir de pertes chez les deux pings. Cela est due au faite que les deux postes présent dans l'infrastructure on la même adresse ip.
-* Après avoir démarrer un nouveau client DHCP chez les deux postes, on voit que l'attribution d'une adresse ip fonctionne très bien au premier poste, mais une deuxième attribution ne se passe pas comme prevue. Le serveur DHCP n'a plus d'adresse ip disponible pour donner au deuxième poste.
-* Hypothèse : La plage d'adresses ip disponible a mal été configurée dans le serveur DHCP.
+Pour résumer :
+* La connexion vers internet fonctionne sur un seul poste à la fois.
+* En investiguant, on voit qu'un `ping 8.8.8.8` lancé sur les deux postes en même temps n'est pas possible sans pertes de paquets sur les deux. Cela est dû au fait que les deux postes présent dans l'infrastructure ont la même adresse ip.
+* Après avoir relancé le client DHCP sur les deux postes, on voit que l'attribution d'une adresse ip fonctionne très bien pour le premier poste, mais que la deuxième attribution ne se passe pas comme prevue. Le serveur DHCP n'a plus d'adresse ip disponible pour le deuxième poste.
+* Hypothèse : La plage d'adresses ip disponibles a mal été configurée sur le serveur DHCP.
 
 En consultant le fichier de configuration `/etc/dhcp/dhcpd.conf`, on trouve ceci :
 
@@ -161,13 +161,13 @@ subnet 192.168.0.0 netmask 255.255.255.0 {
         option domain-name-servers 192.168.0.2;
 }
 ```
-On voit bien qu'il y a une erreur dans la configuration du `range`. Une seule adresse pourra être attribuée par le serveur dhcp.
+On voit qu'il y a une erreur dans la configuration du `range` (le serveur DHCP ne peut attribuer qu'une seule adresse).
 
 
 ## 4. Proposition de solution
-Le problème peut être resolu en remplaçant la plage d'adresse (ex. `range 192.168.0.10 192.168.0.20`) et en redémarrant le serveur.
+Le problème peut être résolu en modifiant la plage d'adresses (ex. `range 192.168.0.10 192.168.0.20;`) puis en redémarrant le serveur.
 
-Pour vérifier que le bug est bien corrigé, il suffit de refaire un `ping 8.8.8.8` sur les deux postes en même temps :
+Pour vérifier que le bug est corrigé, il suffit de refaire un `ping 8.8.8.8` sur les deux postes en même temps :
 
 ```
 root@direction:/# ping 8.8.8.8
@@ -198,7 +198,7 @@ PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
 rtt min/avg/max/mdev = 18.463/20.744/23.687/1.698 ms
 ```
 
-On peut également vérifier que les deux postes on bien deux adresses ip différentes :
+On peut également vérifier que les deux postes ont bien des adresses ip différentes :
 
 ```
 root@direction:/# ip a
