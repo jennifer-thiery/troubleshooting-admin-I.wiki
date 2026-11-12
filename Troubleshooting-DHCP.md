@@ -231,3 +231,6 @@ root@atelier:/# ip a
        valid_lft 7sec preferred_lft 7sec
 
 ```
+
+
+<!-- Feedback : les deux postes recoivent quand-même tous les deux un paquet, parce que le lease time est très court, donc ça alterne -->
