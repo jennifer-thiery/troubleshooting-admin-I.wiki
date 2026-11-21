@@ -170,3 +170,27 @@ zone "." IN {
 On voit que seule la zone racine a été configurée et aucune zone pour `woodytoys.lab`. 
 
 
+## 4. Proposition de solution
+Le problème peut être résolu en ajoutant une zone de type forward pour rediriger les requêtes DNS vers le SOA interne.
+```
+zone "woodytoys.lab" IN {  
+    type forward;  
+    forwarders { 192.168.0.3; };  # ip du serveur SOA
+	forward only;  
+};
+```
+
+Pour vérifier que le bug est corrigé, il suffit de refaire un `ping www.woodytoys.lab` sur le poste de la direction :
+
+```
+root@direction:/# ping www.woodytoys.lab
+PING www.woodytoys.lab (192.168.0.4) 56(84) bytes of data.
+64 bytes from 192.168.0.4 (192.168.0.4): icmp_seq=1 ttl=64 time=1.30 ms
+64 bytes from 192.168.0.4 (192.168.0.4): icmp_seq=2 ttl=64 time=0.365 ms
+64 bytes from 192.168.0.4 (192.168.0.4): icmp_seq=3 ttl=64 time=0.431 ms
+^C
+--- www.woodytoys.lab ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2044ms
+rtt min/avg/max/mdev = 0.365/0.698/1.299/0.425 ms
+```
+
