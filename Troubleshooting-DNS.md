@@ -2,6 +2,7 @@
 * Auteur : Jennifer Thiery
 * Date : 19 novembre 2026
 * Usage de l'IA : L'IA a seulement été utilisée pour aider à la formulation de certaines phrases et pour la correction de fautes d'orthographe.
+* Lien version initiale : [Troubleshooting DNS v1](https://github.com/jennifer-thiery/troubleshooting-admin-I/wiki/Troubleshooting-DNS/e37165661ee46a22920188e2f8e2c895d4fa41dd)
 
 
 ## 1. Bug Report
@@ -66,12 +67,33 @@ La résolution DNS vers l'extérieur fonctionne bien, mais quand on veut établi
 
 → Résultat attendu : Le nom est résolu en `192.168.0.4`.
 
-→ Résultat obtenu : L'hôte distant à bien répondu au ping.
+→ Résultat obtenu : La résolution de nom échoue.
 
 ```
 root@direction:/# ping www.woodytoys.lab
 ping: www.woodytoys.lab: Name or service not known
 ```
+
+En consultant les logs du résolveur, on voit `network unreachable resolving`. 
+
+```
+16-Dec-2026 13:15:03.398 network unreachable resolving './NS/IN': 2001:7fd::1#53
+16-Dec-2026 13:15:03.401 network unreachable resolving './NS/IN': 2001:500:12::d0d#53
+16-Dec-2026 13:15:03.401 network unreachable resolving './NS/IN': 2001:500:2d::d#53
+16-Dec-2026 13:15:03.401 network unreachable resolving './NS/IN': 2001:500:2::c#53
+16-Dec-2026 13:15:03.401 network unreachable resolving './NS/IN': 2001:500:9f::42#53
+16-Dec-2026 13:15:03.401 network unreachable resolving './NS/IN': 2001:503:ba3e::2:30#53
+16-Dec-2026 13:15:04.199 network unreachable resolving 'woodytoys.lab/NS/IN': 2001:500:2f::f#53
+16-Dec-2026 13:15:04.202 network unreachable resolving './NS/IN': 2001:500:2f::f#53
+16-Dec-2026 13:15:04.593 shut down hung fetch while resolving 'www.woodytoys.lab.woodytoys.lab/A'
+16-Dec-2026 13:15:04.593 shut down hung fetch while resolving 'www.woodytoys.lab.woodytoys.lab/AAAA'
+16-Dec-2026 13:15:05.003 network unreachable resolving './NS/IN': 2001:7fe::53#53
+16-Dec-2026 13:15:06.606 network unreachable resolving './NS/IN': 2001:500:a8::e#53
+16-Dec-2026 13:15:11.412 network unreachable resolving './NS/IN': 2001:dc3::35#53
+16-Dec-2026 13:15:12.213 network unreachable resolving './NS/IN': 2001:500:1::53#53
+16-Dec-2026 13:15:12.593 resolver priming query complete: timed out
+```
+
 **Conclusion** : Seule la résolution des noms de domaines internes échoue. 
 
 #### Analyse Wireshark
@@ -80,7 +102,7 @@ En regardant la capture wireshark durant le ping, on voit que le client fait une
 ![Wireshark ping www.woodytoys.lab](images/wireshark-troubleshooting-dns.png)
 
 #### Services à l'écoute sur le SOA
-On vérifie que le service DNS (`named`) écout sur le port 53 avec `netstat -ntlup`. On voit que le service DNS est démarré et le port 53 est ouvert.
+On vérifie que le service DNS (`named`) écoute sur le port 53 avec `netstat -ntlup`. On voit que le service DNS est démarré et le port 53 est ouvert.
 ```
 root@soa:/# netstat -ntlup
 Active Internet connections (only servers)
